@@ -1,0 +1,49 @@
+
+
+services:
+  postgres:
+    image: postgres:13
+    container_name: postgres
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: tempo
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672" # for amqp
+      - "15672:15672" # for management ui
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+
+  flyway:
+    image: flyway/flyway:latest
+    container_name: flyway
+    command: -url=jdbc:postgresql://postgres/tempo -user=user -password=password -connectRetries=60 migrate
+    volumes:
+      - ./sql:/flyway/sql
+    depends_on:
+      - postgres
+
+  api:
+    build: .
+    container_name: api
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - flyway
+    environment:
+      DATABASE_URL: "postgres://user:password@postgres:5432/tempo?sslmode=disable"
+      RABBITMQ_URL: "amqp://user:password@rabbitmq:5672/"
+
+volumes:
+  postgres_data:
