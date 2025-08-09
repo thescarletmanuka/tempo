@@ -33,7 +33,7 @@ type LoginRequest struct {
 
 // LoginResponse defines model for LoginResponse.
 type LoginResponse struct {
-	Token *string `json:"token,omitempty"`
+	Token string `json:"token"`
 }
 
 // NewProject defines model for NewProject.
@@ -57,29 +57,26 @@ type NewUser struct {
 
 // Project defines model for Project.
 type Project struct {
-	CreatedAt   *time.Time          `json:"created_at,omitempty"`
-	Description *string             `json:"description,omitempty"`
-	Id          *openapi_types.UUID `json:"id,omitempty"`
-	Name        *string             `json:"name,omitempty"`
-	UpdatedAt   *time.Time          `json:"updated_at,omitempty"`
-	UserId      *openapi_types.UUID `json:"user_id,omitempty"`
+	Description *string            `json:"description,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	UpdatedAt   *time.Time         `json:"updated_at,omitempty"`
+	UserId      openapi_types.UUID `json:"user_id"`
 }
 
 // TimeEntry defines model for TimeEntry.
 type TimeEntry struct {
-	CreatedAt *time.Time          `json:"created_at,omitempty"`
-	EndTime   *time.Time          `json:"end_time,omitempty"`
-	Id        *openapi_types.UUID `json:"id,omitempty"`
-	Notes     *string             `json:"notes,omitempty"`
-	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
-	StartTime *time.Time          `json:"start_time,omitempty"`
+	EndTime   time.Time          `json:"end_time"`
+	Id        openapi_types.UUID `json:"id"`
+	Notes     *string            `json:"notes,omitempty"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	StartTime time.Time          `json:"start_time"`
 }
 
 // User defines model for User.
 type User struct {
-	CreatedAt *time.Time           `json:"created_at,omitempty"`
-	Email     *openapi_types.Email `json:"email,omitempty"`
-	Id        *openapi_types.UUID  `json:"id,omitempty"`
+	Email openapi_types.Email `json:"email"`
+	Id    openapi_types.UUID  `json:"id"`
 }
 
 // PostAuthLoginJSONRequestBody defines body for PostAuthLogin for application/json ContentType.
@@ -433,20 +430,20 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"H4sIAAAAAAAC/8xWS2/jNhD+K8S0RzVy2kugW9qmQYqiMLJe7CEwDEYa28xKJEOOEhiB/vuC1NtWbNmb",
-	"ZPdG8TGPb75vRi8Qq0wriZIsRC9g4zVm3C//Uyshb/ExR0vuWxul0ZBAf4oZF6lbLJXJOEFU7QRAG40Q",
-	"gSUj5AqKADS39lmZxN3eOiwCMPiYC4MJRHeNiebFvDGn7h8wJmeuistqJS3uBkbqK8phVzum/sfnqVH+",
-	"a8dOgjY2QpNQQ9YCkDzDwxn5W/Nh1zOR4ZUksxlAVyYLEqWDBuCEE/7mdwdAloqq/LdPLHFDR1nbyqFj",
-	"IGgjeyWpzxbNz8SWV+sbG+SEyYLTeJAPcUIkPVt5LpLBWg1TJ4BcJ0fHlFs0i1GOhxSwh4OnAHQ8b8dC",
-	"9iq9dVngxUhDJ6lhB7Zhlp+E2HhlnFhklzTGuRG0+eS6exnrPXKD5jKndfv1T2363y8zCMpZ4CyVp62v",
-	"NZGGwhkWcql8VQSl7mSGmVbscnoDATyhsV4ocH42OZu4DJRGybWACP7wW067tPbxhDyndZi63u6BVeXQ",
-	"cfByp7ebBCKYKksuZD8CoOwGaOlPlXj+xkoSSv+Oa52K2L8MH2wp13K2udWvBpcQwS9hO/zCavKFvbFX",
-	"9HsOmRz9Rjl8fOC/TyZv7bsabd55r+WUs4/ZPI7R2mWeltXNs4w7BbtjJiTjzDUFf1bCanAlLFWU3Yvs",
-	"bX3zfcCtB8QoXM/fzG3rsw+n22eVajuoppstXGtUGGcSnzvoVs3HB7zCAVyvkab1ne8kjiDM7KFM63HX",
-	"tgFuDN8MJX/JUmGJqSVrsuj2Coju+l3ibl7Mu6BcIzGeps1rtlSG0RpZnBuDkiqYgj2M60HzLmxr8PhY",
-	"wvXc9mGvjvbQbmwB/vIWKk7qxmOHluFLtbpJihAlmWpQHaLqtH51Vb1xjdrwDAmN9XG5Lu2bN9S/M9C4",
-	"gm2kgw5qh8bX/CNU0v71HKUTN8NZDeNJWula8HrhbeHGCOVHF+ZdNNqpxseqdMtxv+yzulSbt5YqtZa3",
-	"KFDaNE91MfsR/Y1PmCqdud5a3oIAcpNWf2RRGKYq5ulaWYouJhcTKObFtwAAAP//nCtsM+APAAA=",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file
