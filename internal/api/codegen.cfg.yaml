@@ -2,5 +2,7 @@ package: spec
 output: "spec/models.gen.go"
 generate:
   - types
-  - chi-server
+  - gin-server
+  - strict-server
   - spec
+  - client
