@@ -7,8 +7,8 @@ import (
 )
 
 func CreateUser(db *sqlx.DB, user *domain.User) error {
-	_, err := db.Exec("INSERT INTO users (email, password_hash) VALUES ($1, $2)", user.Email, user.PasswordHash)
-	return err
+	query := "INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id"
+	return db.QueryRowx(query, user.Email, user.PasswordHash).Scan(&user.ID)
 }
 
 func GetUserByEmail(db *sqlx.DB, email string) (*domain.User, error) {

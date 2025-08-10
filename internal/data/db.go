@@ -8,6 +8,14 @@ import (
 	_ "github.com/lib/pq"
 )
 
+type DB struct {
+	DB *sqlx.DB
+}
+
+func NewDB(db *sqlx.DB) *DB {
+	return &DB{DB: db}
+}
+
 func ConnectDB() (*sqlx.DB, error) {
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
