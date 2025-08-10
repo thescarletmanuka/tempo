@@ -1,0 +1,96 @@
+asyncapi: '2.6.0'
+info:
+  title: Tempo Eventing API
+  version: '0.1.0'
+  description: API for publishing events related to project and time entry creation in the Tempo application.
+
+servers:
+  rabbitmq:
+    url: amqp://localhost:5672
+    protocol: amqp
+    description: RabbitMQ broker for event publishing.
+
+channels:
+  project.created:
+    publish:
+      summary: Publish a project creation event.
+      operationId: publishProjectCreated
+      message:
+        $ref: '#/components/messages/ProjectCreatedEvent'
+  time_entry.created:
+    publish:
+      summary: Publish a time entry creation event.
+      operationId: publishTimeEntryCreated
+      message:
+        $ref: '#/components/messages/TimeEntryCreatedEvent'
+
+components:
+  messages:
+    ProjectCreatedEvent:
+      name: ProjectCreatedEvent
+      title: Project Created Event
+      summary: Event published when a new project is created.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ProjectCreatedEventPayload'
+    TimeEntryCreatedEvent:
+      name: TimeEntryCreatedEvent
+      title: Time Entry Created Event
+      summary: Event published when a new time entry is created.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TimeEntryCreatedEventPayload'
+
+  schemas:
+    BaseEventPayload:
+      type: object
+      properties:
+        event_type:
+          type: string
+          description: Type of the event (e.g., "project.created", "time_entry.created").
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO 8601 timestamp of when the event occurred.
+      required:
+        - event_type
+        - timestamp
+
+    ProjectCreatedEventPayload:
+      allOf:
+        - $ref: '#/components/schemas/BaseEventPayload'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  description: ID of the created project.
+              required:
+                - id
+          required:
+            - data
+
+    TimeEntryCreatedEventPayload:
+      allOf:
+        - $ref: '#/components/schemas/BaseEventPayload'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  description: ID of the created time entry.
+                project_id:
+                  type: string
+                  format: uuid
+                  description: ID of the project the time entry belongs to.
+              required:
+                - id
+                - project_id
+          required:
+            - data
