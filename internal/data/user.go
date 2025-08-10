@@ -4,16 +4,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/thescarletmanuka/tempo/internal/domain"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func CreateUser(db *sqlx.DB, user *domain.User) error {
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.PasswordHash), bcrypt.DefaultCost)
-	if err != nil {
-		return err
-	}
-
-	_, err = db.Exec("INSERT INTO users (email, password_hash) VALUES ($1, $2)", user.Email, string(hashedPassword))
+	_, err := db.Exec("INSERT INTO users (email, password_hash) VALUES ($1, $2)", user.Email, user.PasswordHash)
 	return err
 }
 
