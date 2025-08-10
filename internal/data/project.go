@@ -20,3 +20,12 @@ func GetProjectsByUserID(db *sqlx.DB, userID uuid.UUID) ([]domain.Project, error
 	}
 	return projects, nil
 }
+
+func ProjectBelongsToUser(db *sqlx.DB, projectID, userID uuid.UUID) (bool, error) {
+	var count int
+	err := db.Get(&count, "SELECT COUNT(*) FROM projects WHERE id = $1 AND user_id = $2", projectID, userID)
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
