@@ -1,4 +1,4 @@
-asyncapi: '2.6.0'
+asyncapi: '3.0.0'
 info:
   title: Tempo Eventing API
   version: '0.1.0'
@@ -12,16 +12,14 @@ servers:
 
 channels:
   project.created:
-    publish:
-      summary: Publish a project creation event.
-      operationId: publishProjectCreated
-      message:
+    address: project.created
+    messages:
+      ProjectCreatedEvent:
         $ref: '#/components/messages/ProjectCreatedEvent'
   time_entry.created:
-    publish:
-      summary: Publish a time entry creation event.
-      operationId: publishTimeEntryCreated
-      message:
+    address: time_entry.created
+    messages:
+      TimeEntryCreatedEvent:
         $ref: '#/components/messages/TimeEntryCreatedEvent'
 
 components:
