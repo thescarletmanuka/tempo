@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	middleware "github.com/oapi-codegen/gin-middleware"
 	"github.com/thescarletmanuka/tempo/internal/api"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
@@ -23,6 +24,15 @@ func main() {
 
 	// Create a new Gin router.
 	router := gin.Default()
+
+	// Load the OpenAPI spec
+	swagger, err := spec.GetSwagger()
+	if err != nil {
+		log.Fatalf("Error loading swagger spec: %s", err)
+	}
+
+	// Add the validation middleware
+	router.Use(middleware.OapiRequestValidator(swagger))
 
 	strictHandler := spec.NewStrictHandler(handlers, nil)
 	wrapper := &spec.ServerInterfaceWrapper{Handler: strictHandler}
