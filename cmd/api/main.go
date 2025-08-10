@@ -24,11 +24,20 @@ func main() {
 	// Create a new Gin router.
 	router := gin.Default()
 
-	// Create a strict server handler.
 	strictHandler := spec.NewStrictHandler(handlers, nil)
+	wrapper := &spec.ServerInterfaceWrapper{Handler: strictHandler}
 
-	// Register the handlers with the router.
-	spec.RegisterHandlers(router, strictHandler)
+	// Unauthenticated routes
+	router.POST("/auth/login", wrapper.PostAuthLogin)
+	router.POST("/auth/register", wrapper.PostAuthRegister)
+
+	// Authenticated routes
+	authGroup := router.Group("/")
+	authGroup.Use(api.AuthMiddleware())
+	authGroup.GET("/projects", wrapper.GetProjects)
+	authGroup.POST("/projects", wrapper.PostProjects)
+	authGroup.GET("/projects/:projectId/entries", wrapper.GetProjectsProjectIdEntries)
+	authGroup.POST("/projects/:projectId/entries", wrapper.PostProjectsProjectIdEntries)
 
 	// Add a simple health check endpoint.
 	router.GET("/health", func(c *gin.Context) {

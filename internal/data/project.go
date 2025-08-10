@@ -6,10 +6,15 @@ import (
 	"github.com/thescarletmanuka/tempo/internal/domain"
 )
 
-func CreateProject(db *sqlx.DB, project *domain.Project) error {
-	_, err := db.NamedExec(`INSERT INTO projects (user_id, name, description) 
-		VALUES (:user_id, :name, :description)`, project)
-	return err
+func CreateProject(db *sqlx.DB, project *domain.Project) (*domain.Project, error) {
+	var createdProject domain.Project
+	query := `INSERT INTO projects (user_id, name, description)
+		VALUES ($1, $2, $3) RETURNING *`
+	err := db.Get(&createdProject, query, project.UserID, project.Name, project.Description)
+	if err != nil {
+		return nil, err
+	}
+	return &createdProject, nil
 }
 
 func GetProjectsByUserID(db *sqlx.DB, userID uuid.UUID) ([]domain.Project, error) {

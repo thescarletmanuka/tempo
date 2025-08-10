@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"log"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -80,9 +81,22 @@ func (suite *HandlersTestSuite) SetupSuite() {
 
 	handlers := NewApiHandlers(data.NewDB(db))
 	strictHandler := spec.NewStrictHandler(handlers, nil)
+	wrapper := &spec.ServerInterfaceWrapper{Handler: strictHandler}
 
 	router := gin.Default()
-	spec.RegisterHandlers(router, strictHandler)
+
+	// MBR - another bad smell, caused by not running api as a separate container
+	// Unauthenticated routes
+	router.POST("/auth/login", wrapper.PostAuthLogin)
+	router.POST("auth/register", wrapper.PostAuthRegister)
+
+	// Authenticated routes
+	authGroup := router.Group("/")
+	authGroup.Use(AuthMiddleware())
+	authGroup.GET("/projects", wrapper.GetProjects)
+	authGroup.POST("/projects", wrapper.PostProjects)
+	authGroup.GET("/projects/:projectId/entries", wrapper.GetProjectsProjectIdEntries)
+	authGroup.POST("/projects/:projectId/entries", wrapper.PostProjectsProjectIdEntries)
 
 	suite.server = httptest.NewServer(router)
 
@@ -136,5 +150,109 @@ func (suite *HandlersTestSuite) TestRegisterAndLogin() {
 		Password: "wrongpassword",
 	})
 	suite.Require().NoError(err)
-	suite.Require().NotEqual(200, loginWrongRsp.HTTPResponse.StatusCode) // MBR - should be 401 Unauthorized
+	suite.Require().Equal(401, loginWrongRsp.HTTPResponse.StatusCode)
+}
+
+func (suite *HandlersTestSuite) TestProjects() {
+	ctx := context.Background()
+
+	// Register a new user
+	registerRsp, err := suite.client.PostAuthRegisterWithResponse(ctx, spec.PostAuthRegisterJSONRequestBody{
+		Email:    "projects@example.com",
+		Password: "password",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(201, registerRsp.HTTPResponse.StatusCode)
+
+	// Log in with the new user
+	loginRsp, err := suite.client.PostAuthLoginWithResponse(ctx, spec.PostAuthLoginJSONRequestBody{
+		Email:    "projects@example.com",
+		Password: "password",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(200, loginRsp.HTTPResponse.StatusCode)
+	token := loginRsp.JSON200.Token
+
+	authClient, err := spec.NewClientWithResponses(suite.server.URL, spec.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
+		req.Header.Set("Authorization", "Bearer "+token)
+		return nil
+	}))
+	suite.Require().NoError(err)
+
+	// Create a new project
+	projectName := "Test Project"
+	projectDesc := "Test Description"
+	postProjectRsp, err := authClient.PostProjectsWithResponse(ctx, spec.PostProjectsJSONRequestBody{
+		Name:        projectName,
+		Description: &projectDesc,
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(201, postProjectRsp.HTTPResponse.StatusCode)
+	suite.Require().NotNil(postProjectRsp.JSON201)
+	suite.Equal(projectName, postProjectRsp.JSON201.Name)
+
+	// Get all projects
+	getProjectsRsp, err := authClient.GetProjectsWithResponse(ctx)
+	suite.Require().NoError(err)
+	suite.Require().Equal(200, getProjectsRsp.HTTPResponse.StatusCode)
+	suite.Require().NotNil(getProjectsRsp.JSON200)
+	suite.Len(*getProjectsRsp.JSON200, 1)
+	suite.Equal(projectName, (*getProjectsRsp.JSON200)[0].Name)
+}
+
+func (suite *HandlersTestSuite) TestTimeEntries() {
+	ctx := context.Background()
+
+	// Register a new user
+	registerRsp, err := suite.client.PostAuthRegisterWithResponse(ctx, spec.PostAuthRegisterJSONRequestBody{
+		Email:    "timeentries@example.com",
+		Password: "password",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(201, registerRsp.HTTPResponse.StatusCode)
+
+	// Log in with the new user
+	loginRsp, err := suite.client.PostAuthLoginWithResponse(ctx, spec.PostAuthLoginJSONRequestBody{
+		Email:    "timeentries@example.com",
+		Password: "password",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(200, loginRsp.HTTPResponse.StatusCode)
+	token := loginRsp.JSON200.Token
+
+	authClient, err := spec.NewClientWithResponses(suite.server.URL, spec.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
+		req.Header.Set("Authorization", "Bearer "+token)
+		return nil
+	}))
+	suite.Require().NoError(err)
+
+	// Create a new project
+	postProjectRsp, err := authClient.PostProjectsWithResponse(ctx, spec.PostProjectsJSONRequestBody{
+		Name: "Time Entry Project",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(201, postProjectRsp.HTTPResponse.StatusCode)
+	projectID := postProjectRsp.JSON201.Id
+
+	// Create a new time entry
+	startTime := time.Now()
+	endTime := startTime.Add(1 * time.Hour)
+	notes := "Test Notes"
+	postTimeEntryRsp, err := authClient.PostProjectsProjectIdEntriesWithResponse(ctx, projectID, spec.PostProjectsProjectIdEntriesJSONRequestBody{
+		StartTime: startTime,
+		EndTime:   endTime,
+		Notes:     &notes,
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(201, postTimeEntryRsp.HTTPResponse.StatusCode)
+	suite.Require().NotNil(postTimeEntryRsp.JSON201)
+	suite.Equal(notes, *postTimeEntryRsp.JSON201.Notes)
+
+	// Get all time entries
+	getTimeEntriesRsp, err := authClient.GetProjectsProjectIdEntriesWithResponse(ctx, projectID)
+	suite.Require().NoError(err)
+	suite.Require().Equal(200, getTimeEntriesRsp.HTTPResponse.StatusCode)
+	suite.Require().NotNil(getTimeEntriesRsp.JSON200)
+	suite.Len(*getTimeEntriesRsp.JSON200, 1)
+	suite.Equal(notes, *(*getTimeEntriesRsp.JSON200)[0].Notes)
 }

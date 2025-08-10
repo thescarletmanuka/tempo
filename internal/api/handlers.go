@@ -3,9 +3,13 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/oapi-codegen/runtime/types"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
@@ -28,15 +32,39 @@ func NewApiHandlers(db *data.DB) *ApiHandlers {
 	}
 }
 
+func getUserIDFromContext(ctx context.Context) (uuid.UUID, error) {
+	ginCtx, ok := ctx.(*gin.Context)
+	if !ok {
+		return uuid.Nil, errors.New("invalid context")
+	}
+
+	userID, exists := ginCtx.Get("user_id")
+	if !exists {
+		return uuid.Nil, errors.New("user_id not found in context")
+	}
+
+	return userID.(uuid.UUID), nil
+}
+
+// Unauthorized response
+type PostAuthLogin401JSONResponse struct {
+	Message string `json:"message"`
+}
+
+func (r PostAuthLogin401JSONResponse) VisitPostAuthLoginResponse(w http.ResponseWriter) error {
+	w.WriteHeader(http.StatusUnauthorized)
+	return nil
+}
+
 // PostAuthLogin implements spec.StrictServerInterface.
 func (h *ApiHandlers) PostAuthLogin(ctx context.Context, request spec.PostAuthLoginRequestObject) (spec.PostAuthLoginResponseObject, error) {
 	user, err := data.GetUserByEmail(h.DB.DB, string(request.Body.Email))
 	if err != nil {
-		return nil, err
+		return PostAuthLogin401JSONResponse{Message: "invalid credentials"}, nil
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(request.Body.Password)); err != nil {
-		return nil, errors.New("invalid credentials")
+		return PostAuthLogin401JSONResponse{Message: "invalid credentials"}, nil
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
@@ -54,6 +82,16 @@ func (h *ApiHandlers) PostAuthLogin(ctx context.Context, request spec.PostAuthLo
 	}, nil
 }
 
+// Conflict response
+type PostAuthRegister409JSONResponse struct {
+	Message string `json:"message"`
+}
+
+func (r PostAuthRegister409JSONResponse) VisitPostAuthRegisterResponse(w http.ResponseWriter) error {
+	w.WriteHeader(http.StatusConflict)
+	return nil
+}
+
 // PostAuthRegister implements spec.StrictServerInterface.
 func (h *ApiHandlers) PostAuthRegister(ctx context.Context, request spec.PostAuthRegisterRequestObject) (spec.PostAuthRegisterResponseObject, error) {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(request.Body.Password), bcrypt.DefaultCost)
@@ -67,6 +105,10 @@ func (h *ApiHandlers) PostAuthRegister(ctx context.Context, request spec.PostAut
 	}
 
 	if err := data.CreateUser(h.DB.DB, user); err != nil {
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
+			// MBR - this is 'proper', but is it wise?  leaks data on users
+			return PostAuthRegister409JSONResponse{Message: "user with this email already exists"}, nil
+		}
 		return nil, err
 	}
 
@@ -78,20 +120,148 @@ func (h *ApiHandlers) PostAuthRegister(ctx context.Context, request spec.PostAut
 
 // GetProjects implements spec.StrictServerInterface.
 func (h *ApiHandlers) GetProjects(ctx context.Context, request spec.GetProjectsRequestObject) (spec.GetProjectsResponseObject, error) {
-	return nil, errors.New("not implemented")
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	projects, err := data.GetProjectsByUserID(h.DB.DB, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	var response spec.GetProjects200JSONResponse
+	for _, p := range projects {
+		response = append(response, spec.Project{
+			Id:          p.ID,
+			UserId:      p.UserID,
+			Name:        p.Name,
+			Description: &p.Description,
+			UpdatedAt:   &p.UpdatedAt,
+		})
+	}
+
+	return response, nil
 }
 
 // PostProjects implements spec.StrictServerInterface.
 func (h *ApiHandlers) PostProjects(ctx context.Context, request spec.PostProjectsRequestObject) (spec.PostProjectsResponseObject, error) {
-	return nil, errors.New("not implemented")
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var description string
+	if request.Body.Description != nil {
+		description = *request.Body.Description
+	}
+
+	project := &domain.Project{
+		UserID:      userID,
+		Name:        request.Body.Name,
+		Description: description,
+	}
+
+	createdProject, err := data.CreateProject(h.DB.DB, project)
+	if err != nil {
+		return nil, err
+	}
+
+	return spec.PostProjects201JSONResponse{
+		Id:          createdProject.ID,
+		UserId:      createdProject.UserID,
+		Name:        createdProject.Name,
+		Description: &createdProject.Description,
+		UpdatedAt:   &createdProject.UpdatedAt,
+	}, nil
+}
+
+// Forbidden response
+type ForbiddenResponse struct {
+	Message string `json:"message"`
+}
+
+func (r ForbiddenResponse) VisitGetProjectsProjectIdEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(http.StatusForbidden)
+	return nil
+}
+
+func (r ForbiddenResponse) VisitPostProjectsProjectIdEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(http.StatusForbidden)
+	return nil
 }
 
 // GetProjectsProjectIdEntries implements spec.StrictServerInterface.
 func (h *ApiHandlers) GetProjectsProjectIdEntries(ctx context.Context, request spec.GetProjectsProjectIdEntriesRequestObject) (spec.GetProjectsProjectIdEntriesResponseObject, error) {
-	return nil, errors.New("not implemented")
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	belongs, err := data.ProjectBelongsToUser(h.DB.DB, request.ProjectId, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !belongs {
+		return ForbiddenResponse{Message: "project does not belong to user"}, nil
+	}
+
+	timeEntries, err := data.GetTimeEntriesByProjectID(h.DB.DB, request.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+
+	var response spec.GetProjectsProjectIdEntries200JSONResponse
+	for _, te := range timeEntries {
+		response = append(response, spec.TimeEntry{
+			Id:        te.ID,
+			ProjectId: te.ProjectID,
+			StartTime: te.StartTime,
+			EndTime:   te.EndTime,
+			Notes:     &te.Notes,
+		})
+	}
+
+	return response, nil
 }
 
 // PostProjectsProjectIdEntries implements spec.StrictServerInterface.
 func (h *ApiHandlers) PostProjectsProjectIdEntries(ctx context.Context, request spec.PostProjectsProjectIdEntriesRequestObject) (spec.PostProjectsProjectIdEntriesResponseObject, error) {
-	return nil, errors.New("not implemented")
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	belongs, err := data.ProjectBelongsToUser(h.DB.DB, request.ProjectId, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !belongs {
+		return ForbiddenResponse{Message: "project does not belong to user"}, nil
+	}
+
+	var notes string
+	if request.Body.Notes != nil {
+		notes = *request.Body.Notes
+	}
+
+	timeEntry := &domain.TimeEntry{
+		ProjectID: request.ProjectId,
+		StartTime: request.Body.StartTime,
+		EndTime:   request.Body.EndTime,
+		Notes:     notes,
+	}
+
+	createdTimeEntry, err := data.CreateTimeEntry(h.DB.DB, timeEntry)
+	if err != nil {
+		return nil, err
+	}
+
+	return spec.PostProjectsProjectIdEntries201JSONResponse{
+		Id:        createdTimeEntry.ID,
+		ProjectId: createdTimeEntry.ProjectID,
+		StartTime: createdTimeEntry.StartTime,
+		EndTime:   createdTimeEntry.EndTime,
+		Notes:     &createdTimeEntry.Notes,
+	}, nil
 }
