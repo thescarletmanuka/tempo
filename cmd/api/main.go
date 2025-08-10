@@ -7,7 +7,6 @@ import (
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/oapi-codegen/runtime/types"
 )
 
 // apiController implements the generated ServerInterface.
@@ -34,31 +33,4 @@ func main() {
 	// Start the server.
 	fmt.Println("Server listening on port 8080")
 	http.ListenAndServe(":8080", r)
-}
-
-// Here we will implement the methods of the ServerInterface.
-// For now, they will just return a 501 Not Implemented error.
-
-func (s *apiController) GetProjects(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "Not Implemented", http.StatusNotImplemented)
-}
-
-func (s *apiController) PostProjects(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "Not Implemented", http.StatusNotImplemented)
-}
-
-func (s *apiController) GetProjectsProjectIdEntries(w http.ResponseWriter, r *http.Request, projectId types.UUID) {
-	http.Error(w, "Not Implemented", http.StatusNotImplemented)
-}
-
-func (s *apiController) PostProjectsProjectIdEntries(w http.ResponseWriter, r *http.Request, projectId types.UUID) {
-	http.Error(w, "Not Implemented", http.StatusNotImplemented)
-}
-
-func (s *apiController) PostAuthLogin(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "Not Implemented", http.StatusNotImplemented)
-}
-
-func (s *apiController) PostAuthRegister(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "Not Implemented", http.StatusNotImplemented)
 }
