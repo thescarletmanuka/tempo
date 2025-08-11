@@ -185,7 +185,7 @@ func (h *ApiHandlers) PostProjects(ctx context.Context, request spec.PostProject
 	}, nil
 }
 
-// Forbidden response
+// Forbidden response // MBR - this feels like it was not done the right way!
 type ForbiddenResponse struct {
 	Message string `json:"message"`
 }
@@ -197,6 +197,15 @@ func (r ForbiddenResponse) VisitGetProjectsProjectIdEntriesResponse(w http.Respo
 
 func (r ForbiddenResponse) VisitPostProjectsProjectIdEntriesResponse(w http.ResponseWriter) error {
 	w.WriteHeader(http.StatusForbidden)
+	return nil
+}
+
+type BadRequestResponse struct {
+	Message string `json:"message"`
+}
+
+func (r BadRequestResponse) VisitPostProjectsProjectIdEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(http.StatusBadRequest)
 	return nil
 }
 
@@ -236,6 +245,11 @@ func (h *ApiHandlers) GetProjectsProjectIdEntries(ctx context.Context, request s
 
 // PostProjectsProjectIdEntries implements spec.StrictServerInterface.
 func (h *ApiHandlers) PostProjectsProjectIdEntries(ctx context.Context, request spec.PostProjectsProjectIdEntriesRequestObject) (spec.PostProjectsProjectIdEntriesResponseObject, error) {
+	// validation
+	if request.Body.EndTime.Before(request.Body.StartTime) {
+		return BadRequestResponse{Message: "end time cannot be before start time"}, nil
+	}
+
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
 		return nil, err

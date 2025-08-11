@@ -232,3 +232,50 @@ func (suite *HandlersTestSuite) TestTimeEntries() {
 	suite.Len(*getTimeEntriesRsp.JSON200, 1)
 	suite.Equal(notes, *(*getTimeEntriesRsp.JSON200)[0].Notes)
 }
+
+func (suite *HandlersTestSuite) TestCreateTimeEntryInvalidTimes() {
+	ctx := context.Background()
+
+	// Register a new user
+	registerRsp, err := suite.client.PostAuthRegisterWithResponse(ctx, spec.PostAuthRegisterJSONRequestBody{
+		Email:    "invalidtimes@example.com",
+		Password: "password",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(201, registerRsp.HTTPResponse.StatusCode)
+
+	// Log in with the new user
+	loginRsp, err := suite.client.PostAuthLoginWithResponse(ctx, spec.PostAuthLoginJSONRequestBody{
+		Email:    "invalidtimes@example.com",
+		Password: "password",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(200, loginRsp.HTTPResponse.StatusCode)
+	token := loginRsp.JSON200.Token
+
+	authClient, err := spec.NewClientWithResponses(testAPIURL, spec.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
+		req.Header.Set("Authorization", "Bearer "+token)
+		return nil
+	}))
+	suite.Require().NoError(err)
+
+	// Create a new project
+	postProjectRsp, err := authClient.PostProjectsWithResponse(ctx, spec.PostProjectsJSONRequestBody{
+		Name: "Invalid Times Project",
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(201, postProjectRsp.HTTPResponse.StatusCode)
+	projectID := postProjectRsp.JSON201.Id
+
+	// Attempt to create a time entry with EndTime before StartTime
+	startTime := time.Now()
+	endTime := startTime.Add(-1 * time.Hour) // EndTime is before StartTime
+	notes := "Invalid Times Test"
+	postTimeEntryRsp, err := authClient.PostProjectsProjectIdEntriesWithResponse(ctx, projectID, spec.PostProjectsProjectIdEntriesJSONRequestBody{
+		StartTime: startTime,
+		EndTime:   endTime,
+		Notes:     &notes,
+	})
+	suite.Require().NoError(err)
+	suite.Require().Equal(http.StatusBadRequest, postTimeEntryRsp.HTTPResponse.StatusCode)
+}
