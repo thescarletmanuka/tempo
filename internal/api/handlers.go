@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
+	outboxlib "github.com/oagudo/outbox" // MBR - need better naming
 	"github.com/oapi-codegen/runtime/types"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
@@ -170,7 +172,29 @@ func (h *ApiHandlers) PostProjects(ctx context.Context, request spec.PostProject
 		Description: description,
 	}
 
-	err = h.Outbox.Writer.Write(ctx, nil, data.CreateProjectFunc(project))
+	now := time.Now().UTC()
+	// wow - this is an unfriendly generated type!
+	event := ProjectCreatedEventMessage{
+		Payload: ProjectCreatedEventPayloadSchema{
+			EventType: ProjectCreatedChannelPath, // MBR - should really differentiate between channel path and event type, but not sure how to set in the spec
+			Timestamp: now,
+			Data:      DataPropertyFromAllOfFromProjectCreatedEventPayloadSchema{Id: project.ID.String()},
+		}}
+	entityAsJSON, err := json.Marshal(event)
+	if err != nil {
+		return nil, err
+	}
+	msgMetadata := map[string]string{
+		"channel": ProjectCreatedChannelPath,
+	}
+	msgMetadataAsJSON, err := json.Marshal(msgMetadata)
+	if err != nil {
+		return nil, err
+	}
+
+	msg := outboxlib.NewMessage(entityAsJSON, outboxlib.WithCreatedAt(now), outboxlib.WithMetadata(msgMetadataAsJSON))
+
+	err = h.Outbox.Writer.Write(ctx, msg, data.CreateProjectFunc(project))
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +299,29 @@ func (h *ApiHandlers) PostProjectsProjectIdEntries(ctx context.Context, request 
 		Notes:     notes,
 	}
 
-	err = h.Outbox.Writer.Write(ctx, nil, data.CreateTimeEntryFunc(timeEntry))
+	now := time.Now().UTC()
+	// wow - this is an unfriendly generated type!
+	event := TimeEntryCreatedEventMessage{
+		Payload: TimeEntryCreatedEventPayloadSchema{
+			EventType: TimeEntryCreatedChannelPath,
+			Timestamp: now,
+			Data:      DataPropertyFromAllOfFromTimeEntryCreatedEventPayloadSchema{Id: timeEntry.ID.String()},
+		}}
+	entityAsJSON, err := json.Marshal(event)
+	if err != nil {
+		return nil, err
+	}
+	msgMetadata := map[string]string{
+		"channel": TimeEntryCreatedChannelPath,
+	}
+	msgMetadataAsJSON, err := json.Marshal(msgMetadata)
+	if err != nil {
+		return nil, err
+	}
+
+	msg := outboxlib.NewMessage(entityAsJSON, outboxlib.WithCreatedAt(now), outboxlib.WithMetadata(msgMetadataAsJSON))
+
+	err = h.Outbox.Writer.Write(ctx, msg, data.CreateTimeEntryFunc(timeEntry))
 	if err != nil {
 		return nil, err
 	}

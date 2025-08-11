@@ -11,7 +11,7 @@ import (
 func CreateProjectFunc(project *domain.Project) func(ctx context.Context, db outbox.TxQueryer) error {
 	return func(ctx context.Context, db outbox.TxQueryer) error {
 		query := `INSERT INTO projects (id, user_id, name, description)
-			VALUES ($1, $2, $3) RETURNING *`
+			VALUES ($1, $2, $3, $4) RETURNING *`
 		_, err := db.ExecContext(context.Background(), query, project.ID, project.UserID, project.Name, project.Description)
 		return err
 	}
