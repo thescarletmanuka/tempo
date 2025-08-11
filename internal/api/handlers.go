@@ -28,13 +28,13 @@ var jwtSecret = []byte("secret")
 type ApiHandlers struct {
 	// You can add any dependencies here, e.g. a database connection
 	DB     *data.DB
-	Outbox *outbox.Outbox // Added this line
+	Outbox *outbox.Outbox
 }
 
 func NewApiHandlers(db *data.DB, outboxService *outbox.Outbox) *ApiHandlers { // Modified signature
 	return &ApiHandlers{
 		DB:     db,
-		Outbox: outboxService, // Added this line
+		Outbox: outboxService,
 	}
 }
 

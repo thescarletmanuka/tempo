@@ -9,7 +9,7 @@ import (
 	"github.com/thescarletmanuka/tempo/internal/api"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
-	"github.com/thescarletmanuka/tempo/internal/outbox" // Added this line
+	"github.com/thescarletmanuka/tempo/internal/outbox"
 )
 
 func main() {
@@ -21,7 +21,7 @@ func main() {
 
 	// Create the Outbox service.
 	outboxService := outbox.NewOutbox(db.DB) // Pass *sql.DB from sqlx.DB
-	
+
 	// Create a new Gin router.
 	router := gin.Default()
 	// Add a simple health check endpoint.
