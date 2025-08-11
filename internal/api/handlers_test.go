@@ -4,109 +4,85 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
-	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/suite"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
-	"github.com/thescarletmanuka/tempo/internal/data"
 )
 
+var testAPIURL string
+
 func TestMain(m *testing.M) {
-	os.Setenv("DATABASE_URL", "postgres://user:password@localhost:5432/tempo?sslmode=disable")
-
-	// MBR - would be cleaner to start entire standard docker, but then have to wait for api to build every time
-
-	// Start postgres
-	cmd := exec.Command("docker-compose", "up", "-d", "postgres")
+	// Clean up any previous docker-compose runs
+	log.Println("Cleaning up previous docker-compose runs...")
+	cmd := exec.Command("docker-compose", "down")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		log.Fatalf("Failed to start postgres: %v", err)
+		log.Printf("Failed to clean up docker-compose: %v", err)
 	}
 
-	// Wait for postgres to be ready
-	var db *sqlx.DB
-	var err error
-	for i := 0; i < 30; i++ {
-		db, err = data.ConnectDB()
-		if err == nil {
+	// Start all docker-compose services, building images if necessary
+	log.Println("Starting docker-compose services...")
+	cmd = exec.Command("docker-compose", "up", "-d", "--build")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		log.Fatalf("Failed to start docker-compose services: %v", err)
+	}
+	// Ensure docker-compose services are stopped after tests
+	defer func() {
+		log.Println("Stopping docker-compose services...")
+		cmd = exec.Command("docker-compose", "down")
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			log.Printf("Failed to stop docker-compose services: %v", err)
+		}
+	}()
+
+	// Poll for API readiness
+	testAPIURL = "http://localhost:8080"
+	log.Printf("Polling API at %s for readiness...", testAPIURL)
+	apiReady := false
+	for range make([]struct{}, 60) { // Poll for up to 60 seconds
+		resp, err := http.Get(testAPIURL + "/health")
+		if err == nil && resp.StatusCode == http.StatusOK {
+			log.Println("API is ready!")
+			resp.Body.Close()
+			apiReady = true
 			break
+		}
+		if resp != nil {
+			resp.Body.Close()
 		}
 		time.Sleep(1 * time.Second)
 	}
-	if err != nil {
-		log.Fatalf("Failed to connect to database: %v", err)
-	}
-	db.Close() // Close the connection used for polling
-
-	// Run migrations
-	cmd = exec.Command("docker-compose", "run", "flyway")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		log.Fatalf("Failed to run migrations: %v", err)
+	if !apiReady {
+		log.Fatalf("API did not become ready after 60 seconds, aborting tests.")
 	}
 
 	// Run tests
 	exitCode := m.Run()
-
-	// Stop docker-compose
-	cmd = exec.Command("docker-compose", "down")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		log.Printf("Failed to stop docker-compose: %v", err)
-	}
-
 	os.Exit(exitCode)
 }
 
 type HandlersTestSuite struct {
 	suite.Suite
-	server *httptest.Server
 	client spec.ClientWithResponsesInterface
 }
 
 func (suite *HandlersTestSuite) SetupSuite() {
-	gin.SetMode(gin.TestMode)
-
-	db, err := data.ConnectDB()
-	suite.Require().NoError(err)
-
-	handlers := NewApiHandlers(data.NewDB(db))
-	strictHandler := spec.NewStrictHandler(handlers, nil)
-	wrapper := &spec.ServerInterfaceWrapper{Handler: strictHandler}
-
-	router := gin.Default()
-
-	// MBR - another bad smell, caused by not running api as a separate container
-	// Unauthenticated routes
-	router.POST("/auth/login", wrapper.PostAuthLogin)
-	router.POST("auth/register", wrapper.PostAuthRegister)
-
-	// Authenticated routes
-	authGroup := router.Group("/")
-	authGroup.Use(AuthMiddleware())
-	authGroup.GET("/projects", wrapper.GetProjects)
-	authGroup.POST("/projects", wrapper.PostProjects)
-	authGroup.GET("/projects/:projectId/entries", wrapper.GetProjectsProjectIdEntries)
-	authGroup.POST("/projects/:projectId/entries", wrapper.PostProjectsProjectIdEntries)
-
-	suite.server = httptest.NewServer(router)
-
-	client, err := spec.NewClientWithResponses(suite.server.URL)
+	client, err := spec.NewClientWithResponses(testAPIURL)
 	suite.Require().NoError(err)
 	suite.client = client
 }
 
 func (suite *HandlersTestSuite) TearDownSuite() {
-	suite.server.Close()
+	// No need to close anything as we are testing against a running docker container
 }
 
 func TestHandlersTestSuite(t *testing.T) {
@@ -173,7 +149,7 @@ func (suite *HandlersTestSuite) TestProjects() {
 	suite.Require().Equal(200, loginRsp.HTTPResponse.StatusCode)
 	token := loginRsp.JSON200.Token
 
-	authClient, err := spec.NewClientWithResponses(suite.server.URL, spec.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
+	authClient, err := spec.NewClientWithResponses(testAPIURL, spec.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
 		req.Header.Set("Authorization", "Bearer "+token)
 		return nil
 	}))
@@ -220,7 +196,7 @@ func (suite *HandlersTestSuite) TestTimeEntries() {
 	suite.Require().Equal(200, loginRsp.HTTPResponse.StatusCode)
 	token := loginRsp.JSON200.Token
 
-	authClient, err := spec.NewClientWithResponses(suite.server.URL, spec.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
+	authClient, err := spec.NewClientWithResponses(testAPIURL, spec.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
 		req.Header.Set("Authorization", "Bearer "+token)
 		return nil
 	}))
