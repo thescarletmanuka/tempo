@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
-	outboxlib "github.com/oagudo/outbox" // MBR - need better naming
+	outboxlib "github.com/oagudo/outbox"
 	"github.com/oapi-codegen/runtime/types"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"

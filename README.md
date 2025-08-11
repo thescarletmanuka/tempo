@@ -19,7 +19,7 @@ Tempo is a technology exploration project building a time tracking service.
 
 * Spec first - define API and Events then generate code
     * Generate API with `strict-server` to maximise generated validation and parsing. Not familiar enough to know exactly how validation I got.
-    * Generated events are ugly as.
+    * Generated events are ugly as, and I never did figure out how to use the controllers it spat out.
 * Used jwt middleware rather than write my own, which caused choice to use Gin server to keep to one JWT library
     * good example of the questions a prototype could throw up
     * this conflicts mildly with using validation from the generated code which also wants a security layer (which could be setup as noop)
@@ -32,14 +32,17 @@ Tempo is a technology exploration project building a time tracking service.
 * Integration tests - the magic here is mostly in the wiring, so hard to get meaningful unit tests
 * Run tests against the built container - Good for CI tests, but slow for dev.  Need a tool to speed up the inner loop.
 
+I have sprinkled a few `// MBR` comments around the code.
 
 ## Progress Status
 
-I didn't get as far as I had hoped to.  Partly because I tried to use multiple tools for the first time (postgres, api generation, event generation) but also because I didn't focus enough on a minimal end-to-end path.  The latter was strongly related to trying out Gemini CLI - I fed it the overall requirements and never told it to work one bite at a time.  This was poor discipline, but a fascinating experience.
+I didn't get as far as I had hoped to.  The api writes to the database including populating the outbox.  There is a reader for the outbox but it doesn't publish to Rabbit.  There is no ultimate consumer of events.
 
-Giving Gemini its head worked until I got the outbox bits.  By then I had run out of Pro tokens, so the lesser model may have been a factor, but it is also the case that there didn't seem to be a widely used library and perhaps the LLM was less familiar with how to use the one I chose.  It had a lot of trouble with adding transactions, however, which I would have expected to be more common.  I have never done them myself using `sqlx`, so wasn't giving the little nudges I had been able to earlier. 
+I tried to use Gemini, partly for interest and partly because there were multiple tools which I had not used in detail myself.  (I have done sql databases in golang; my team used api code generation after I moved to management; event generation was just on my wishlist.) I was surprised how well it picked up the overall requirements and got going, but it needed occassional nudges and I was less able to do that as we got into sql transactions.  Once we got into using an obscure outbox library the LLM was very confused -- even the Pro model.
 
-Anyhow, I basically got the API generated and database updates working but got bogged down adding transactions to the storage layer.  Ironically I had made a mistake and thought that I would call the outbox writer from within a transaction but instead the writer starts a transaction and calls my function.  So I wasted vast amounts of time doing the wrong thing, and eventually had to stop.
+It would have been more disciplined to implement an end-to-end path for projects before time entries, perhaps, but Gemini did generally get it right for all if it got one working.  More likely the self-driving aspect lured me into relaxation and I kept at it too long when I should have done some manual work or assigned smaller stepwise tasks.  OTOH, having lots of code before refactoring etc makes it harder to scan and I regret never doing a cleanup at the end.  All up it was my first real project with agentic AI, and I can't strongly regret trying it out.
+
+Ironically, the bit where Gemini broke down was adding SQL transactions and that whole change set was a dead end caused by misreading the outbox library I chose.  I thought that we invoked its writer within a transaction, but it actually manages the transaction and calls back to our code.
 
 
 ## Prerequisites

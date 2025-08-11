@@ -35,7 +35,7 @@ func main() {
 	router := gin.Default()
 	// Add a simple health check endpoint.
 	router.GET("/health", func(c *gin.Context) {
-		// MBR - ideally actuall check database connection or other services
+		// MBR - ideally actually check database connection or other services
 		c.String(http.StatusOK, "OK")
 	})
 
@@ -50,6 +50,7 @@ func main() {
 	// }
 	// // MBR - note this blocks /health, which doesn't feel right to add to the spec
 	// // MBR - also it needs security check setup.  Best to skip for now.
+	// // MBR - turns out it is from v1 generation.  Not sure if there is a v2 version.
 	// oapiGroup.Use(middleware.OapiRequestValidator(swagger))
 
 	strictHandler := spec.NewStrictHandler(handlers, nil)
