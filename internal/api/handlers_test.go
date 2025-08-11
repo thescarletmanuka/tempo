@@ -34,6 +34,7 @@ func TestMain(m *testing.M) {
 		log.Fatalf("Failed to start docker-compose services: %v", err)
 	}
 	// Ensure docker-compose services are stopped after tests
+	// MBR - this doesn't seem to work.  won't bother fixing.
 	defer func() {
 		log.Println("Stopping docker-compose services...")
 		cmd = exec.Command("docker-compose", "down")
