@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 	"github.com/oapi-codegen/runtime/types"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
@@ -104,7 +105,10 @@ func (h *ApiHandlers) PostAuthRegister(ctx context.Context, request spec.PostAut
 		PasswordHash: string(hashedPassword),
 	}
 
-	if err := data.CreateUser(h.DB.DB, user); err != nil {
+	err = h.DB.WithTx(ctx, func(tx *sqlx.Tx) error {
+		return data.CreateUser(tx, user)
+	})
+	if err != nil {
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
 			// MBR - this is 'proper', but is it wise?  leaks data on users
 			return PostAuthRegister409JSONResponse{Message: "user with this email already exists"}, nil
@@ -162,7 +166,12 @@ func (h *ApiHandlers) PostProjects(ctx context.Context, request spec.PostProject
 		Description: description,
 	}
 
-	createdProject, err := data.CreateProject(h.DB.DB, project)
+	var createdProject *domain.Project
+	err = h.DB.WithTx(ctx, func(tx *sqlx.Tx) error {
+		var createErr error
+		createdProject, createErr = data.CreateProject(tx, project)
+		return createErr
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +261,12 @@ func (h *ApiHandlers) PostProjectsProjectIdEntries(ctx context.Context, request 
 		Notes:     notes,
 	}
 
-	createdTimeEntry, err := data.CreateTimeEntry(h.DB.DB, timeEntry)
+	var createdTimeEntry *domain.TimeEntry
+	err = h.DB.WithTx(ctx, func(tx *sqlx.Tx) error {
+		var createErr error
+		createdTimeEntry, createErr = data.CreateTimeEntry(tx, timeEntry)
+		return createErr
+	})
 	if err != nil {
 		return nil, err
 	}

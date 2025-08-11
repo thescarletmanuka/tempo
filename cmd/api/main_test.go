@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jmoiron/sqlx" // Added this line
 	"github.com/thescarletmanuka/tempo/internal/data"
 )
 
@@ -23,10 +24,10 @@ func TestMain(m *testing.M) {
 	}
 
 	// Wait for the database to be ready
-	var db *data.DB
+	var sqlxDB *sqlx.DB
 	var err error
 	for i := 0; i < 30; i++ {
-		db, err = data.ConnectDB()
+		sqlxDB, err = data.ConnectDB()
 		if err == nil {
 			break
 		}
@@ -35,7 +36,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
-	defer db.Close()
+	defer sqlxDB.Close()
 
 	// Run tests
 	exitCode := m.Run()
