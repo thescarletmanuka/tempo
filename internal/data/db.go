@@ -9,6 +9,8 @@ import (
 	_ "github.com/lib/pq"
 )
 
+// MBR - Querier isn't wrong, but was a distraction.
+
 // Querier is an interface that wraps the basic database operations
 // that can be performed on both *sqlx.DB and *sqlx.Tx.
 type Querier interface {

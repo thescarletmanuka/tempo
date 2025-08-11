@@ -2,19 +2,19 @@ package data
 
 import (
 	"context"
+
 	"github.com/google/uuid"
+	"github.com/oagudo/outbox"
 	"github.com/thescarletmanuka/tempo/internal/domain"
 )
 
-func CreateTimeEntry(db Querier, timeEntry *domain.TimeEntry) (*domain.TimeEntry, error) {
-	var createdTimeEntry domain.TimeEntry
-	query := `INSERT INTO time_entries (project_id, start_time, end_time, notes)
-		VALUES ($1, $2, $3, $4) RETURNING *`
-	err := db.GetContext(context.Background(), &createdTimeEntry, query, timeEntry.ProjectID, timeEntry.StartTime, timeEntry.EndTime, timeEntry.Notes)
-	if err != nil {
-		return nil, err
+func CreateTimeEntryFunc(timeEntry *domain.TimeEntry) func(ctx context.Context, db outbox.TxQueryer) error {
+	return func(ctx context.Context, db outbox.TxQueryer) error {
+		query := `INSERT INTO time_entries (id, project_id, start_time, end_time, notes)
+			VALUES ($1, $2, $3, $4) RETURNING *`
+		_, err := db.ExecContext(context.Background(), query, timeEntry.ID, timeEntry.ProjectID, timeEntry.StartTime, timeEntry.EndTime, timeEntry.Notes)
+		return err
 	}
-	return &createdTimeEntry, nil
 }
 
 func GetTimeEntriesByProjectID(db Querier, projectID uuid.UUID) ([]domain.TimeEntry, error) {

@@ -15,7 +15,7 @@ import (
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
 	"github.com/thescarletmanuka/tempo/internal/domain"
-	"github.com/thescarletmanuka/tempo/internal/outbox" // Added this line
+	"github.com/thescarletmanuka/tempo/internal/outbox"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -25,13 +25,13 @@ var jwtSecret = []byte("secret")
 // ApiHandlers implements the strict server interface
 type ApiHandlers struct {
 	// You can add any dependencies here, e.g. a database connection
-	DB *data.DB
+	DB     *data.DB
 	Outbox *outbox.Outbox // Added this line
 }
 
 func NewApiHandlers(db *data.DB, outboxService *outbox.Outbox) *ApiHandlers { // Modified signature
 	return &ApiHandlers{
-		DB: db,
+		DB:     db,
 		Outbox: outboxService, // Added this line
 	}
 }
@@ -164,27 +164,23 @@ func (h *ApiHandlers) PostProjects(ctx context.Context, request spec.PostProject
 	}
 
 	project := &domain.Project{
+		ID:          uuid.New(),
 		UserID:      userID,
 		Name:        request.Body.Name,
 		Description: description,
 	}
 
-	var createdProject *domain.Project
-	err = h.DB.WithTx(ctx, func(tx *sqlx.Tx) error {
-		var createErr error
-		createdProject, createErr = data.CreateProject(tx, project)
-		return createErr
-	})
+	err = h.Outbox.Writer.Write(ctx, nil, data.CreateProjectFunc(project))
 	if err != nil {
 		return nil, err
 	}
 
 	return spec.PostProjects201JSONResponse{
-		Id:          createdProject.ID,
-		UserId:      createdProject.UserID,
-		Name:        createdProject.Name,
-		Description: &createdProject.Description,
-		UpdatedAt:   &createdProject.UpdatedAt,
+		Id:          project.ID,
+		UserId:      project.UserID,
+		Name:        project.Name,
+		Description: &project.Description,
+		UpdatedAt:   &project.UpdatedAt,
 	}, nil
 }
 
@@ -272,27 +268,23 @@ func (h *ApiHandlers) PostProjectsProjectIdEntries(ctx context.Context, request 
 	}
 
 	timeEntry := &domain.TimeEntry{
+		ID:        uuid.New(),
 		ProjectID: request.ProjectId,
 		StartTime: request.Body.StartTime,
 		EndTime:   request.Body.EndTime,
 		Notes:     notes,
 	}
 
-	var createdTimeEntry *domain.TimeEntry
-	err = h.DB.WithTx(ctx, func(tx *sqlx.Tx) error {
-		var createErr error
-		createdTimeEntry, createErr = data.CreateTimeEntry(tx, timeEntry)
-		return createErr
-	})
+	err = h.Outbox.Writer.Write(ctx, nil, data.CreateTimeEntryFunc(timeEntry))
 	if err != nil {
 		return nil, err
 	}
 
 	return spec.PostProjectsProjectIdEntries201JSONResponse{
-		Id:        createdTimeEntry.ID,
-		ProjectId: createdTimeEntry.ProjectID,
-		StartTime: createdTimeEntry.StartTime,
-		EndTime:   createdTimeEntry.EndTime,
-		Notes:     &createdTimeEntry.Notes,
+		Id:        timeEntry.ID,
+		ProjectId: timeEntry.ProjectID,
+		StartTime: timeEntry.StartTime,
+		EndTime:   timeEntry.EndTime,
+		Notes:     &timeEntry.Notes,
 	}, nil
 }

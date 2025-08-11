@@ -2,19 +2,19 @@ package data
 
 import (
 	"context"
+
 	"github.com/google/uuid"
+	"github.com/oagudo/outbox"
 	"github.com/thescarletmanuka/tempo/internal/domain"
 )
 
-func CreateProject(db Querier, project *domain.Project) (*domain.Project, error) {
-	var createdProject domain.Project
-	query := `INSERT INTO projects (user_id, name, description)
-		VALUES ($1, $2, $3) RETURNING *`
-	err := db.GetContext(context.Background(), &createdProject, query, project.UserID, project.Name, project.Description)
-	if err != nil {
-		return nil, err
+func CreateProjectFunc(project *domain.Project) func(ctx context.Context, db outbox.TxQueryer) error {
+	return func(ctx context.Context, db outbox.TxQueryer) error {
+		query := `INSERT INTO projects (id, user_id, name, description)
+			VALUES ($1, $2, $3) RETURNING *`
+		_, err := db.ExecContext(context.Background(), query, project.ID, project.UserID, project.Name, project.Description)
+		return err
 	}
-	return &createdProject, nil
 }
 
 func GetProjectsByUserID(db Querier, userID uuid.UUID) ([]domain.Project, error) {
