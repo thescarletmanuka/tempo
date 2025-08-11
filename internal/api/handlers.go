@@ -15,6 +15,7 @@ import (
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
 	"github.com/thescarletmanuka/tempo/internal/domain"
+	"github.com/thescarletmanuka/tempo/internal/outbox" // Added this line
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -25,11 +26,13 @@ var jwtSecret = []byte("secret")
 type ApiHandlers struct {
 	// You can add any dependencies here, e.g. a database connection
 	DB *data.DB
+	Outbox *outbox.Outbox // Added this line
 }
 
-func NewApiHandlers(db *data.DB) *ApiHandlers {
+func NewApiHandlers(db *data.DB, outboxService *outbox.Outbox) *ApiHandlers { // Modified signature
 	return &ApiHandlers{
 		DB: db,
+		Outbox: outboxService, // Added this line
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/thescarletmanuka/tempo/internal/api"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
+	"github.com/thescarletmanuka/tempo/internal/outbox" // Added this line
 )
 
 func main() {
@@ -18,6 +19,9 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
+	// Create the Outbox service.
+	outboxService := outbox.NewOutbox(db.DB) // Pass *sql.DB from sqlx.DB
+	
 	// Create a new Gin router.
 	router := gin.Default()
 	// Add a simple health check endpoint.
@@ -27,7 +31,7 @@ func main() {
 	})
 
 	// Create the API handlers.
-	handlers := api.NewApiHandlers(data.NewDB(db))
+	handlers := api.NewApiHandlers(data.NewDB(db), outboxService) // Pass outboxService
 	oapiGroup := router.Group("/")
 
 	// // Add the validation middleware
