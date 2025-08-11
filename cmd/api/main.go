@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	middleware "github.com/oapi-codegen/gin-middleware"
 	"github.com/thescarletmanuka/tempo/internal/api"
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
@@ -29,17 +28,16 @@ func main() {
 
 	// Create the API handlers.
 	handlers := api.NewApiHandlers(data.NewDB(db))
-
-	// Load the OpenAPI spec
-	swagger, err := spec.GetSwagger()
-	if err != nil {
-		log.Fatalf("Error loading swagger spec: %s", err)
-	}
-
 	oapiGroup := router.Group("/")
-	// Add the validation middleware
-	// MBR - note this blocks /health, which doesn't feel right to add to the spec
-	oapiGroup.Use(middleware.OapiRequestValidator(swagger))
+
+	// // Add the validation middleware
+	// swagger, err := spec.GetSwagger()
+	// if err != nil {
+	// 	log.Fatalf("Error loading swagger spec: %s", err)
+	// }
+	// // MBR - note this blocks /health, which doesn't feel right to add to the spec
+	// // MBR - also it needs security check setup.  Best to skip for now.
+	// oapiGroup.Use(middleware.OapiRequestValidator(swagger))
 
 	strictHandler := spec.NewStrictHandler(handlers, nil)
 	wrapper := &spec.ServerInterfaceWrapper{Handler: strictHandler}
