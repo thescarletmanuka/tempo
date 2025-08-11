@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -10,6 +11,8 @@ import (
 	"github.com/thescarletmanuka/tempo/internal/api/spec"
 	"github.com/thescarletmanuka/tempo/internal/data"
 	"github.com/thescarletmanuka/tempo/internal/outbox"
+
+	outboxlib "github.com/oagudo/outbox" // MBR - need better naming
 )
 
 func main() {
@@ -19,8 +22,14 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
-	// Create the Outbox service.
+	// Create the Outbox services
 	outboxService := outbox.NewOutbox(db.DB) // Pass *sql.DB from sqlx.DB
+	reader := outboxlib.NewReader(
+		outboxlib.NewDBContext(db.DB, outboxlib.SQLDialectPostgres),
+		&outbox.Publisher{},
+	) // Create a reader with the same DBContext
+	reader.Start()
+	defer reader.Stop(context.Background())
 
 	// Create a new Gin router.
 	router := gin.Default()
