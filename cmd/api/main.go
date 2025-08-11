@@ -19,11 +19,16 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
-	// Create the API handlers.
-	handlers := api.NewApiHandlers(data.NewDB(db))
-
 	// Create a new Gin router.
 	router := gin.Default()
+	// Add a simple health check endpoint.
+	router.GET("/health", func(c *gin.Context) {
+		// MBR - ideally actuall check database connection or other services
+		c.String(http.StatusOK, "OK")
+	})
+
+	// Create the API handlers.
+	handlers := api.NewApiHandlers(data.NewDB(db))
 
 	// Load the OpenAPI spec
 	swagger, err := spec.GetSwagger()
@@ -31,8 +36,10 @@ func main() {
 		log.Fatalf("Error loading swagger spec: %s", err)
 	}
 
+	oapiGroup := router.Group("/")
 	// Add the validation middleware
-	router.Use(middleware.OapiRequestValidator(swagger))
+	// MBR - note this blocks /health, which doesn't feel right to add to the spec
+	oapiGroup.Use(middleware.OapiRequestValidator(swagger))
 
 	strictHandler := spec.NewStrictHandler(handlers, nil)
 	wrapper := &spec.ServerInterfaceWrapper{Handler: strictHandler}
@@ -42,17 +49,12 @@ func main() {
 	router.POST("/auth/register", wrapper.PostAuthRegister)
 
 	// Authenticated routes
-	authGroup := router.Group("/")
+	authGroup := oapiGroup.Group("/")
 	authGroup.Use(api.AuthMiddleware())
 	authGroup.GET("/projects", wrapper.GetProjects)
 	authGroup.POST("/projects", wrapper.PostProjects)
 	authGroup.GET("/projects/:projectId/entries", wrapper.GetProjectsProjectIdEntries)
 	authGroup.POST("/projects/:projectId/entries", wrapper.PostProjectsProjectIdEntries)
-
-	// Add a simple health check endpoint.
-	router.GET("/health", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
 
 	// Start the server.
 	fmt.Println("Server listening on port 8080")
