@@ -12,7 +12,33 @@ Tempo is a technology exploration project building a time tracking service.
 *   **Message Queue:** RabbitMQ
 *   **Authentication:** JWT-based
 *   **Database Migrations:** Flyway
-*   **API Documentation:** OpenAPI v3 (generated with Redocly CLI)
+*   **API Documentation:** OpenAPI v3 ([docs](docs/index.html) generated with redocly)
+*   **Event Documentation:** AsyncAPI v3 (no docs generated)
+
+## Key Architectural Decisions
+
+* Spec first - define API and Events then generate code
+    * Generate API with `strict-server` to maximise generated validation and parsing. Not familiar enough to know exactly how validation I got.
+    * Generated events are ugly as.
+* Used jwt middleware rather than write my own, which caused choice to use Gin server to keep to one JWT library
+    * good example of the questions a prototype could throw up
+    * this conflicts mildly with using validation from the generated code which also wants a security layer (which could be setup as noop)
+* Use sqlx to get as much struct marshalling as possible.  why write that yourself?
+* Use outbox pattern for transactional efficiency
+    * Tried to use a [library](https://github.com/oagudo/outbox?tab=readme-ov-file) but worked it the wrong way first time round and lost too much time.  
+    * There seems to be no dominant library, probably reflecting the simplicity of the underlying pattern. I personally lean towards using standard/shared implementations where they are easily abstracted, and although I misread the docs this pattern seems well suited to a library.
+* Integration tests - the magic here is mostly in the wiring, so hard to get meaningful unit tests
+* Run tests against the built container - Good for CI tests, but slow for dev.  Need a tool to speed up the inner loop.
+
+
+## Progress Status
+
+I didn't get as far as I had hoped to.  Partly because I tried to use multiple tools for the first time (postgres, api generation, event generation) but also because I didn't focus enough on a minimal end-to-end path.  The latter was strongly related to trying out Gemini CLI - I fed it the overall requirements and never told it to work one bite at a time.  This was poor discipline, but a fascinating experience.
+
+Giving Gemini its head worked until I got the outbox bits.  By then I had run out of Pro tokens, so the lesser model may have been a factor, but it is also the case that there didn't seem to be a widely used library and perhaps the LLM was less familiar with how to use the one I chose.  It had a lot of trouble with adding transactions, however, which I would have expected to be more common.  I have never done them myself using `sqlx`, so wasn't giving the little nudges I had been able to earlier. 
+
+Anyhow, I basically got the API generated and database updates working but got stuck adding the Outbox pattern. I was trying to use a library, but that probably was not going to pay off.  I hate rewriting such basic patterns, though.  I also made a mistake and thought that I would call the outbox writer from within a transaction but instead the writer starts a transaction and calls my function.  So I wasted vast amounts of time doing the wrong thing, and eventually had to stop.
+
 
 ## Prerequisites
 
