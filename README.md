@@ -24,6 +24,8 @@ Tempo is a technology exploration project building a time tracking service.
     * good example of the questions a prototype could throw up
     * this conflicts mildly with using validation from the generated code which also wants a security layer (which could be setup as noop)
 * Use sqlx to get as much struct marshalling as possible.  why write that yourself?
+* Use Flyway for data migrations because I wanted to be able to repeatedly start (tests) from an empty database
+    * Flyway was recommended as the simplest and was very easy to use
 * Use outbox pattern for transactional efficiency
     * Tried to use a [library](https://github.com/oagudo/outbox?tab=readme-ov-file) but worked it the wrong way first time round and lost too much time.  
     * There seems to be no dominant library, probably reflecting the simplicity of the underlying pattern. I personally lean towards using standard/shared implementations where they are easily abstracted, and although I misread the docs this pattern seems well suited to a library.
@@ -37,7 +39,7 @@ I didn't get as far as I had hoped to.  Partly because I tried to use multiple t
 
 Giving Gemini its head worked until I got the outbox bits.  By then I had run out of Pro tokens, so the lesser model may have been a factor, but it is also the case that there didn't seem to be a widely used library and perhaps the LLM was less familiar with how to use the one I chose.  It had a lot of trouble with adding transactions, however, which I would have expected to be more common.  I have never done them myself using `sqlx`, so wasn't giving the little nudges I had been able to earlier. 
 
-Anyhow, I basically got the API generated and database updates working but got stuck adding the Outbox pattern. I was trying to use a library, but that probably was not going to pay off.  I hate rewriting such basic patterns, though.  I also made a mistake and thought that I would call the outbox writer from within a transaction but instead the writer starts a transaction and calls my function.  So I wasted vast amounts of time doing the wrong thing, and eventually had to stop.
+Anyhow, I basically got the API generated and database updates working but got bogged down adding transactions to the storage layer.  Ironically I had made a mistake and thought that I would call the outbox writer from within a transaction but instead the writer starts a transaction and calls my function.  So I wasted vast amounts of time doing the wrong thing, and eventually had to stop.
 
 
 ## Prerequisites
